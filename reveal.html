@@ -76,4 +76,24 @@ if(window.parent!==window){document.documentElement.classList.add('framed');let 
 const report=()=>{const h=Math.ceil(document.documentElement.getBoundingClientRect().height);if(h!==last){last=h;post({type:'bg20:height',height:h})}};
 new ResizeObserver(report).observe(document.documentElement);window.addEventListener('load',report);document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',report));setInterval(report,1000);
 document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const el=document.getElementById(a.getAttribute('href').slice(1));if(!el)return;e.preventDefault();post({type:'bg20:scroll',top:Math.round(el.getBoundingClientRect().top+window.scrollY)})}))}
-})();</script><script>(()=>{if(window.parent===window)return;const post=m=>{try{window.parent.postMessage(m,'*')}catch(e){}};const SKU={earlybird:'BG20-BLIND-FULL',jan:'BG20-JAN',feb:'BG20-FEB',full:'BG20-FULL'};document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;const u=a.href;if(!/^https:\/\/(ra\.co|square\.link|checkout\.square\.site)\//.test(u))return;const t=a.closest('.tile');const d=t&&t.querySelector('.date .en');const k=(a.id||'').replace('pass-','');post({type:'bg20:event',name:'bg20_outbound_click',params:{link_url:u,link_domain:new URL(u).hostname,destination:/ra\.co/.test(u)?'ra':'square',event_date:d?d.textContent:'',sku:SKU[k]||''}})},true);const g=document.getElementById('programme');if(g&&'IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect();post({type:'bg20:event',name:'bg20_programme_view',params:{}})}},{threshold:.2});io.observe(g)}})();</script><script>(()=>{const h=document.documentElement,s=()=>{const l=h.lang==="fr"?"fr":"en";document.querySelectorAll("img[data-alt-en]").forEach(i=>{i.alt=i.dataset["alt"+(l==="fr"?"Fr":"En")]})};new MutationObserver(s).observe(h,{attributes:true,attributeFilter:["lang"]});s()})();</script></body></html>
+})();</script><script>(()=>{if(window.parent===window)return;
+/* BG20 tracking v2 (proposal, Dec 15 2026). Sends programme views and outbound RA/Square clicks to the parent page, which forwards them to GA4 and the Meta pixel.
+   No cookies, no personal data. A click into RA or Square is a click, never a purchase. */
+const PARENTS=['https://www.breakglass.ca','https://breakglass.ca'];
+const post=m=>{try{window.parent.postMessage(m,'*')}catch(e){}};
+const SKU={earlybird:'BG20-BLIND-FULL',jan:'BG20-JAN',feb:'BG20-FEB',full:'BG20-FULL'};
+const PRICE={earlybird:150,jan:119,feb:129,full:200};
+const RA_DATE={'2596299':'2027-01-14','2601709':'2027-01-17','2596311':'2027-01-23','2596312':'2027-01-29','2596313':'2027-01-30','2596314':'2027-02-04','2596315':'2027-02-06','2596316':'2027-02-12','2596328':'2027-02-13'};
+const KEEP=['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid'];
+let ctx={};
+/* The parent page may pass its campaign parameters (UTMs, fbclid). They are added to RA links only, so RA's own analytics and Meta pixel see the same campaign. Square checkout links stay unchanged. */
+window.addEventListener('message',e=>{if(!PARENTS.includes(e.origin))return;const d=e.data;if(!d||d.type!=='bg20:context'||typeof d.params!=='object')return;
+ const c={};KEEP.forEach(k=>{const v=d.params[k];if(typeof v==='string'&&v.length&&v.length<200)c[k]=v});ctx=c;
+ document.querySelectorAll('a[href^="https://ra.co/events/"]').forEach(a=>{try{const u=new URL(a.href);Object.entries(ctx).forEach(([k,v])=>{if(!u.searchParams.has(k))u.searchParams.set(k,v)});a.href=u.href}catch(_){}})});
+post({type:'bg20:ready'});
+const cid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;const u=a.href;if(!/^https:\/\/(ra\.co|square\.link|checkout\.square\.site)\//.test(u))return;
+ const ra=/ra\.co/.test(u),raId=ra?((u.match(/ra\.co\/events\/(\d+)/)||[])[1]||''):'';const k=(a.id||'').replace('pass-','');
+ const t=a.closest('.tile');const d=t&&t.querySelector('.date .en');
+ post({type:'bg20:event',name:'bg20_outbound_click',params:{link_url:u.split('?')[0],link_domain:new URL(u).hostname,destination:ra?'ra':'square',ra_event_id:raId,event_date:raId?(RA_DATE[raId]||''):'',event_label:d?d.textContent:'',sku:SKU[k]||'',list_price_cad:PRICE[k]||0,click_id:cid()}})},true);
+const g=document.getElementById('programme');if(g&&'IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect();post({type:'bg20:event',name:'bg20_programme_view',params:{}})}},{threshold:.2});io.observe(g)}})();</script><script>(()=>{const h=document.documentElement,s=()=>{const l=h.lang==="fr"?"fr":"en";document.querySelectorAll("img[data-alt-en]").forEach(i=>{i.alt=i.dataset["alt"+(l==="fr"?"Fr":"En")]})};new MutationObserver(s).observe(h,{attributes:true,attributeFilter:["lang"]});s()})();</script></body></html>
